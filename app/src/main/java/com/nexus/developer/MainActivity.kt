@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.nexus.developer.github.GitHubApiClient
 import com.nexus.developer.github.GitHubTokenVault
+import com.nexus.developer.github.GitHubWorkflowRun
 import com.nexus.developer.agent.AgentRun
 import com.nexus.developer.agent.AgentTask
 import com.nexus.developer.agent.SqliteAgentRunStore
@@ -64,6 +65,7 @@ private fun NexusDeveloperApp() {
     var githubRepo by remember { mutableStateOf("lopikoko74-creator/NEXUS-DEVELOPER-ANDROID") }
     var githubStatus by remember { mutableStateOf("GitHub не подключён.") }
     var githubBusy by remember { mutableStateOf(false) }
+    var workflowRuns by remember { mutableStateOf(emptyList<GitHubWorkflowRun>()) }
     val tokenVault = remember(context) { GitHubTokenVault(context) }
     var prompt by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf("") }
@@ -236,6 +238,7 @@ private fun NexusDeveloperApp() {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("GITHUB ИНТЕГРАЦИЯ", style = MaterialTheme.typography.titleMedium)
                         Text("Токен шифруется Android Keystore. В запросах используется только HTTPS.")
+                        Text("Минимальные права fine-grained PAT: Metadata read, Contents read; Actions read для просмотра CI.")
                         OutlinedTextField(
                             value = githubToken,
                             onValueChange = { githubToken = it },
@@ -298,6 +301,36 @@ private fun NexusDeveloperApp() {
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text(if (githubBusy) "ПРОВЕРКА…" else "ПРОВЕРИТЬ ДОСТУП К РЕПОЗИТОРИЮ") }
+                        Button(
+                            enabled = !githubBusy && tokenVault.hasToken() && githubRepo.contains("/"),
+                            onClick = {
+                                githubBusy = true
+                                githubStatus = "Загружаю последние GitHub Actions…"
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            val token = tokenVault.load() ?: error("Сохранённый токен недоступен.")
+                                            val parts = githubRepo.trim().split("/")
+                                            require(parts.size == 2) { "Формат репозитория: owner/repository." }
+                                            GitHubApiClient(token).latestWorkflowRuns(parts[0], parts[1], 10)
+                                        }
+                                    }
+                                    result.fold(
+                                        onSuccess = {
+                                            workflowRuns = it
+                                            githubStatus = "Получено запусков GitHub Actions: ${it.size}"
+                                        },
+                                        onFailure = { githubStatus = "Ошибка получения CI: ${it.message}" }
+                                    )
+                                    githubBusy = false
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("ЗАГРУЗИТЬ ПОСЛЕДНИЕ СБОРКИ CI") }
+                        workflowRuns.forEach { run ->
+                            Text("${run.name} · ${run.status} · ${run.conclusion ?: "выполняется"}",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
                         Button(
                             enabled = !githubBusy && tokenVault.hasToken(),
                             onClick = {
