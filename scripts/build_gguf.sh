@@ -2,6 +2,7 @@
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
 WORK="${ROOT}/.model-work"
 OUT="${ROOT}/dist"
 MODEL_ID="Qwen/Qwen2.5-Coder-1.5B-Instruct"
