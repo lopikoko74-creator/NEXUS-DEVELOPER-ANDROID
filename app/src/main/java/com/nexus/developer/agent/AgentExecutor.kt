@@ -85,7 +85,7 @@ class AgentExecutor(private val registry: AgentToolRegistry) {
             if (blocked) {
                 results += StepExecution(
                     index, step.action, step.title, StepExecutionStatus.NOT_RUN,
-                    error = "Не запускалось: предыдущий шаг ожидает подтверждения."
+                    error = "Не запускалось: предыдущий шаг не завершился успешно."
                 )
                 return@forEachIndexed
             }
@@ -122,6 +122,7 @@ class AgentExecutor(private val registry: AgentToolRegistry) {
                 output = result.output.takeIf { result.succeeded },
                 error = result.error
             )
+            if (!result.succeeded) blocked = true
         }
 
         val status = when {
