@@ -39,17 +39,19 @@ class GitHubTokenVault(context: Context) {
     }
 
     @Synchronized
-    fun load(): String? = runCatching {
+    fun load(): String? {
         val ivText = preferences.getString(KEY_IV, null) ?: return null
         val dataText = preferences.getString(KEY_DATA, null) ?: return null
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(
-            Cipher.DECRYPT_MODE,
-            getOrCreateKey(),
-            GCMParameterSpec(128, Base64.decode(ivText, Base64.NO_WRAP))
-        )
-        String(cipher.doFinal(Base64.decode(dataText, Base64.NO_WRAP)), StandardCharsets.UTF_8)
-    }.getOrNull()
+        return runCatching {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(
+                Cipher.DECRYPT_MODE,
+                getOrCreateKey(),
+                GCMParameterSpec(128, Base64.decode(ivText, Base64.NO_WRAP))
+            )
+            String(cipher.doFinal(Base64.decode(dataText, Base64.NO_WRAP)), StandardCharsets.UTF_8)
+        }.getOrNull()
+    }
 
     @Synchronized
     fun clear() {
@@ -202,7 +204,7 @@ class GitHubApiClient(private val token: String) {
         private const val API_BASE = "https://api.github.com"
         private const val CONNECT_TIMEOUT_MS = 10_000
         private const val READ_TIMEOUT_MS = 15_000
-        private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+        private const val MAX_RESPONSE_BYTES = 3 * 1024 * 1024
         private const val MAX_FILE_BYTES = 2 * 1024 * 1024
     }
 }
