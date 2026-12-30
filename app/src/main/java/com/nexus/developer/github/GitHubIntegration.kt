@@ -55,7 +55,9 @@ class GitHubTokenVault(context: Context) {
 
     @Synchronized
     fun clear() {
-        preferences.edit().remove(KEY_IV).remove(KEY_DATA).commit()
+        check(preferences.edit().remove(KEY_IV).remove(KEY_DATA).commit()) {
+            "Could not clear encrypted GitHub token storage."
+        }
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         if (keyStore.containsAlias(KEY_ALIAS)) keyStore.deleteEntry(KEY_ALIAS)
     }
