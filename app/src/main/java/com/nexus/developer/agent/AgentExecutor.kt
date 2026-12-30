@@ -105,6 +105,7 @@ class AgentExecutor(private val registry: AgentToolRegistry) {
                     index, step.action, step.title, StepExecutionStatus.TOOL_UNAVAILABLE,
                     error = "Для действия ${step.action} инструмент не зарегистрирован."
                 )
+                blocked = true
                 return@forEachIndexed
             }
 
