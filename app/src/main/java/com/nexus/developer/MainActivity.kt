@@ -1,5 +1,6 @@
 package com.nexus.developer
 
+import android.app.ActivityManager
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -39,6 +40,7 @@ import com.nexus.developer.model.ChatPromptBuilder
 import com.nexus.developer.model.ChatRole
 import com.nexus.developer.model.LocalModelRuntime
 import com.nexus.developer.model.ModelFileStore
+import com.nexus.developer.model.ModelRuntimeProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -135,12 +137,20 @@ private fun NexusDeveloperApp() {
                                 busy = true
                                 status = "Загружаю модель в оперативную память…"
                                 val selected = modelFile
+                                val memoryInfo = ActivityManager.MemoryInfo().also {
+                                    (context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager)
+                                        .getMemoryInfo(it)
+                                }
+                                val profile = ModelRuntimeProfile.forDevice(
+                                    memoryInfo.totalMem,
+                                    Runtime.getRuntime().availableProcessors()
+                                )
                                 scope.launch {
                                     val result = withContext(Dispatchers.IO) {
-                                        runtime.load(selected!!, contextSize = 2048, threads = 4)
+                                        runtime.load(selected!!, contextSize = profile.contextSize, threads = profile.threads)
                                     }
                                     status = result.fold(
-                                        onSuccess = { "Модель загружена. Инференс выполняется локально." },
+                                        onSuccess = { "Модель загружена локально · контекст ${profile.contextSize} · потоков ${profile.threads}." },
                                         onFailure = { "Ошибка загрузки: ${it.message}" }
                                     )
                                     busy = false
