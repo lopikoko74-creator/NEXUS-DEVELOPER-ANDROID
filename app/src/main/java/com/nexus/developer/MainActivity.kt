@@ -66,6 +66,7 @@ private fun NexusDeveloperApp() {
     var githubStatus by remember { mutableStateOf("GitHub не подключён.") }
     var githubBusy by remember { mutableStateOf(false) }
     var workflowRuns by remember { mutableStateOf(emptyList<GitHubWorkflowRun>()) }
+    var githubFilePreview by remember { mutableStateOf("") }
     val tokenVault = remember(context) { GitHubTokenVault(context) }
     var prompt by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf("") }
@@ -301,6 +302,36 @@ private fun NexusDeveloperApp() {
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text(if (githubBusy) "ПРОВЕРКА…" else "ПРОВЕРИТЬ ДОСТУП К РЕПОЗИТОРИЮ") }
+                        Button(
+                            enabled = !githubBusy && tokenVault.hasToken() && githubRepo.contains("/"),
+                            onClick = {
+                                githubBusy = true
+                                githubStatus = "Читаю README.md из репозитория…"
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            val token = tokenVault.load() ?: error("Сохранённый токен недоступен.")
+                                            val parts = githubRepo.trim().split("/")
+                                            require(parts.size == 2) { "Формат репозитория: owner/repository." }
+                                            GitHubApiClient(token).readFile(parts[0], parts[1], "README.md").content
+                                        }
+                                    }
+                                    result.fold(
+                                        onSuccess = {
+                                            githubFilePreview = it.take(4000)
+                                            githubStatus = "README.md прочитан. Показаны первые 4000 символов."
+                                        },
+                                        onFailure = { githubStatus = "Ошибка чтения README: ${it.message}" }
+                                    )
+                                    githubBusy = false
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("ПРОЧИТАТЬ README ИЗ GITHUB") }
+                        if (githubFilePreview.isNotBlank()) {
+                            Text("ПРЕДПРОСМОТР README.md", style = MaterialTheme.typography.titleSmall)
+                            Text(githubFilePreview, style = MaterialTheme.typography.bodySmall)
+                        }
                         Button(
                             enabled = !githubBusy && tokenVault.hasToken() && githubRepo.contains("/"),
                             onClick = {
