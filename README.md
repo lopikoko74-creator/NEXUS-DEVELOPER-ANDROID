@@ -20,6 +20,7 @@ Autonomous Android development agent powered by a local GGUF model and GitHub Ac
 - Native llama.cpp integration pinned to upstream `v1.2.0`.
 - Android NDK/CMake build for `arm64-v8a`.
 - JNI model load, local prompt generation, and unload operations.
+- Automatic low-memory profile: 1024-token context and at most two CPU threads below 6 GiB RAM; larger devices use 2048 tokens and at most four threads.
 - GGUF file picker and private app-storage import.
 - Embedded NEXUS system prompt and model-native chat-template formatting when recognized, with a fallback for unsupported templates.
 - Structured agent plans, tool registry, sequential executor, and approval gates.

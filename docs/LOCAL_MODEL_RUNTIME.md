@@ -23,3 +23,11 @@
 - Conversation history and structured tool-call parsing are not yet wired.
 - Context defaults to 2048 and generation defaults to 256 tokens to keep mobile memory use bounded.
 - The native runtime has passed an Android CI native build, but has not yet been validated on physical devices. On-device load, latency, thermal, and memory tests are still required.
+
+
+## Device-aware inference profile
+The app reads total physical RAM through Android ActivityManager before loading a model:
+- Below 6 GiB: 1024-token context and at most two CPU threads.
+- At or above 6 GiB: 2048-token context and at most four CPU threads.
+- CPU thread count is always clamped to 1..4.
+This is a conservative starting profile, not a guarantee that every GGUF fits. Actual peak RSS, load time, generation speed, and thermal behavior must still be measured on each target device.
