@@ -5,7 +5,10 @@ import java.io.File
 /**
  * App-facing model runtime. GGUF weights remain in app-private storage; no cloud inference.
  */
-class LocalModelRuntime {\n    companion object {\n        const val DEFAULT_SYSTEM_PROMPT = "Ты NEXUS, автономный Android-разработчик. Отвечай по-русски, точно и честно. Не утверждай, что выполнял инструменты, если они не запускались."\n    }
+class LocalModelRuntime {
+    companion object {
+        const val DEFAULT_SYSTEM_PROMPT = "Ты NEXUS, автономный Android-разработчик. Отвечай по-русски, точно и честно. Не утверждай, что выполнял инструменты, если они не запускались."
+    }
     @Volatile
     private var loaded = false
 
