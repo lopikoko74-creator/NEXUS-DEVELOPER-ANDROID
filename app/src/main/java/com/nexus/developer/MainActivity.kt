@@ -1,8 +1,11 @@
 package com.nexus.developer
 
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -10,7 +13,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -25,9 +30,12 @@ import androidx.compose.ui.unit.dp
 import com.nexus.developer.agent.AgentRun
 import com.nexus.developer.agent.AgentTask
 import com.nexus.developer.agent.SqliteAgentRunStore
+import com.nexus.developer.model.LocalModelRuntime
+import com.nexus.developer.model.ModelFileStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.UUID
 
 class MainActivity : ComponentActivity() {
@@ -41,13 +49,37 @@ class MainActivity : ComponentActivity() {
 private fun NexusDeveloperApp() {
     val context = LocalContext.current
     val runStore = remember(context) { SqliteAgentRunStore(context) }
+    val modelStore = remember(context) { ModelFileStore(context) }
+    val runtime = remember { LocalModelRuntime() }
     val scope = rememberCoroutineScope()
     var task by remember { mutableStateOf("") }
-    var status by remember {
-        mutableStateOf("Локальная модель ещё не установлена. Исполнитель не подключён.")
-    }
+    var prompt by remember { mutableStateOf("") }
+    var answer by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("Готов к настройке локальной модели.") }
     var saving by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var modelFile by remember { mutableStateOf<File?>(modelStore.currentModel().takeIf { it.isFile }) }
     var recentRuns by remember { mutableStateOf(emptyList<AgentRun>()) }
+
+    val modelPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            busy = true
+            status = "Импортирую GGUF в защищённое хранилище приложения…"
+            scope.launch {
+                val imported = withContext(Dispatchers.IO) { modelStore.import(uri) }
+                imported.fold(
+                    onSuccess = {
+                        modelFile = it
+                        status = "Модель скопирована: ${it.name} · ${it.length() / (1024 * 1024)} МБ. Можно загружать."
+                    },
+                    onFailure = { status = "Ошибка импорта: ${it.message}" }
+                )
+                busy = false
+            }
+        }
+    }
 
     LaunchedEffect(runStore) {
         recentRuns = withContext(Dispatchers.IO) {
@@ -58,77 +90,135 @@ private fun NexusDeveloperApp() {
     MaterialTheme(colorScheme = darkColorScheme()) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text("NEXUS DEVELOPER", style = MaterialTheme.typography.headlineSmall)
                 Text("ANDROID • LOCAL AI • GITHUB BUILDS", style = MaterialTheme.typography.labelMedium)
+
                 Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("АГЕНТ РАЗРАБОТКИ", style = MaterialTheme.typography.titleMedium)
-                        Text("Интеллект: локальная модель, пока не подключена")
-                        Text("Сборка: GitHub Actions")
-                        Text("Защита: опасные действия требуют подтверждения")
-                    }
-                }
-                OutlinedTextField(
-                    value = task,
-                    onValueChange = { task = it },
-                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-                    label = { Text("Задача для NEXUS") },
-                    placeholder = { Text("Например: создай Android-приложение заметок…") },
-                    minLines = 4,
-                    maxLines = 8
-                )
-                Button(
-                    enabled = !saving,
-                    onClick = {
-                        val created = AgentTask.create(task)
-                        created.fold(
-                            onSuccess = { draft ->
-                                saving = true
-                                status = "Сохраняю задачу локально…"
+                        Text("ЛОКАЛЬНЫЙ ИНТЕЛЛЕКТ", style = MaterialTheme.typography.titleMedium)
+                        Text(if (runtime.isAvailable) "Нативный движок llama.cpp встроен в приложение." else "Нативный движок не загружен.")
+                        Text(if (runtime.isLoaded) "Модель: загружена в память" else "Модель: не загружена")
+                        Text("Веса GGUF хранятся локально. Запросы не отправляются в облако.")
+                        Button(
+                            enabled = !busy,
+                            onClick = { modelPicker.launch(arrayOf("*/*")) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("ВЫБРАТЬ GGUF-МОДЕЛЬ") }
+                        Text(modelFile?.let { "Файл: ${it.name} · ${it.length() / (1024 * 1024)} МБ" } ?: "GGUF ещё не выбран.")
+                        Button(
+                            enabled = !busy && modelFile != null && runtime.isAvailable,
+                            onClick = {
+                                busy = true
+                                status = "Загружаю модель в оперативную память…"
+                                val selected = modelFile
                                 scope.launch {
                                     val result = withContext(Dispatchers.IO) {
-                                        runCatching {
-                                            val run = AgentRun(UUID.randomUUID().toString(), draft)
-                                            runStore.create(run)
-                                            runStore.listRecent(5)
-                                        }
+                                        runtime.load(selected!!, contextSize = 2048, threads = 4)
                                     }
-                                    result.fold(
-                                        onSuccess = { history ->
-                                            recentRuns = history
-                                            status = "Задача сохранена локально. Исполнение ещё не запускалось."
-                                        },
-                                        onFailure = { error ->
-                                            status = "Не удалось сохранить задачу: ${error.message ?: "ошибка БД"}"
-                                        }
+                                    status = result.fold(
+                                        onSuccess = { "Модель загружена. Инференс выполняется локально." },
+                                        onFailure = { "Ошибка загрузки: ${it.message}" }
                                     )
-                                    saving = false
+                                    busy = false
                                 }
                             },
-                            onFailure = { error -> status = error.message ?: "Не удалось создать задачу." }
-                        )
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("ЗАГРУЗИТЬ МОДЕЛЬ") }
+                        Button(
+                            enabled = !busy && runtime.isLoaded,
+                            onClick = {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) { runtime.unload() }
+                                    status = "Модель выгружена из памяти."
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("ВЫГРУЗИТЬ МОДЕЛЬ") }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = prompt,
+                    onValueChange = { prompt = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Запрос локальному ИИ") },
+                    placeholder = { Text("Например: проанализируй архитектуру Android-проекта…") },
+                    minLines = 3,
+                    maxLines = 6
+                )
+                Button(
+                    enabled = !busy && runtime.isLoaded && prompt.isNotBlank(),
+                    onClick = {
+                        busy = true
+                        answer = ""
+                        status = "Модель обрабатывает запрос на устройстве…"
+                        val fullPrompt = "Ты NEXUS, автономный Android-разработчик. Отвечай по-русски, точно и честно. Не утверждай, что выполнял инструменты, если они не запускались.\n\nПользователь: $prompt\nNEXUS:"
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) { runtime.generate(fullPrompt, 256) }
+                            answer = result.getOrElse { "Ошибка генерации: ${it.message}" }
+                            status = if (result.isSuccess) "Генерация завершена локально." else "Генерация завершилась ошибкой."
+                            busy = false
+                        }
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(if (saving) "СОХРАНЕНИЕ…" else "СОХРАНИТЬ ЗАДАЧУ") }
-                Text(status, style = MaterialTheme.typography.bodySmall)
-                if (recentRuns.isNotEmpty()) {
+                ) { Text(if (busy) "ОБРАБОТКА…" else "ОТПРАВИТЬ ЗАПРОС") }
+                if (answer.isNotBlank()) {
                     Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("ПОСЛЕДНИЕ ЗАДАЧИ", style = MaterialTheme.typography.titleSmall)
-                            recentRuns.forEach { run ->
-                                Text("• ${run.task.instruction.take(90)}")
-                                Text(
-                                    "Статус: ${run.status} · ревизия ${run.revision}",
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
+                        Column(Modifier.padding(14.dp)) {
+                            Text("ОТВЕТ NEXUS", style = MaterialTheme.typography.titleMedium)
+                            Text(answer)
                         }
                     }
                 }
+
+                Text(status, style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(4.dp))
+
+                Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("ЗАДАЧИ РАЗРАБОТКИ", style = MaterialTheme.typography.titleMedium)
+                        OutlinedTextField(
+                            value = task,
+                            onValueChange = { task = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Новая задача") },
+                            minLines = 2,
+                            maxLines = 5
+                        )
+                        Button(
+                            enabled = !saving,
+                            onClick = {
+                                AgentTask.create(task).fold(
+                                    onSuccess = { draft ->
+                                        saving = true
+                                        scope.launch {
+                                            val result = withContext(Dispatchers.IO) {
+                                                runCatching {
+                                                    runStore.create(AgentRun(UUID.randomUUID().toString(), draft))
+                                                    runStore.listRecent(5)
+                                                }
+                                            }
+                                            result.fold(
+                                                onSuccess = { recentRuns = it; status = "Черновик задачи сохранён локально." },
+                                                onFailure = { status = "Ошибка сохранения: ${it.message}" }
+                                            )
+                                            saving = false
+                                        }
+                                    },
+                                    onFailure = { status = it.message ?: "Некорректная задача." }
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (saving) "СОХРАНЕНИЕ…" else "СОХРАНИТЬ ЗАДАЧУ") }
+                        recentRuns.forEach { run ->
+                            Text("• ${run.task.instruction.take(100)}")
+                            Text("Статус: ${run.status}", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
             }
         }
     }
