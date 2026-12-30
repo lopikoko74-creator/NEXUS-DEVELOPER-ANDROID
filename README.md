@@ -12,7 +12,8 @@ Autonomous Android development agent powered by a local GGUF model and GitHub Ac
 
 ## Implemented
 - Android Compose application shell and task history.
-- SQLite persistence for agent task runs.
+- SQLite persistence for agent task runs and local multi-turn chat history.
+- Bounded conversation-window builder that keeps recent turns in chronological order.
 - GitHub Actions Android build and unit-test workflow.
 - Native llama.cpp integration pinned to upstream `v1.2.0`.
 - Android NDK/CMake build for `arm64-v8a`.
@@ -25,7 +26,7 @@ Autonomous Android development agent powered by a local GGUF model and GitHub Ac
 
 ## Not yet implemented
 - Token-by-token streaming and generation cancellation.
-- Multi-turn conversation history and structured tool-call parsing.
+- Structured tool-call parsing.
 - Concrete Android filesystem / Git / GitHub tool adapters.
 - GitHub authentication and repository workspace.
 - Durable background agent execution and end-to-end repair loop.

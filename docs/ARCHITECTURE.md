@@ -41,3 +41,16 @@ The task model, plan model, action policy, tool registry, executor contract, run
 
 ## Android constraints
 Long-running tasks must use durable checkpoints and Android foreground execution where appropriate. Model size and context must be selected for device RAM. The phone UI is a control plane; GitHub Actions is the build worker.
+
+
+## Local conversation history
+- User and assistant turns are persisted in a dedicated SQLite database in app-private storage.
+- The model receives at most the latest eight turns, in chronological order.
+- Prompt assembly has a strict 10,000-character budget by default.
+- Clearing chat history does not remove task runs or model files.
+- Chat history is not synchronized to a cloud service.
+
+## Execution failure behavior
+- A failed tool stops subsequent plan steps.
+- A missing tool is reported as unavailable and prevents later dependent steps from running.
+- Approval gates block the current and all later steps until the user explicitly approves the protected action.
