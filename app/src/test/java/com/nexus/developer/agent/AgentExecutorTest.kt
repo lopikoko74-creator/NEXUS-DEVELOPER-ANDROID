@@ -85,6 +85,25 @@ class AgentExecutorTest {
     }
 
     @Test
+    fun missingToolStopsAllFollowingSteps() {
+        var laterStepExecuted = false
+        val registry = AgentToolRegistry(listOf(
+            RecordingTool(AgentAction.RUN_TESTS, onExecute = { laterStepExecuted = true })
+        ))
+        val plan = AgentPlan("Проверить проект", listOf(
+            AgentPlan.Step("Чтение", "Прочитать проект", AgentAction.READ_PROJECT),
+            AgentPlan.Step("Тесты", "Запустить тесты", AgentAction.RUN_TESTS)
+        ))
+
+        val report = AgentExecutor(registry).execute(plan)
+
+        assertFalse(laterStepExecuted)
+        assertEquals(PlanExecutionStatus.FAILED, report.status)
+        assertEquals(StepExecutionStatus.TOOL_UNAVAILABLE, report.steps[0].status)
+        assertEquals(StepExecutionStatus.NOT_RUN, report.steps[1].status)
+    }
+
+    @Test
     fun toolExceptionBecomesFailureResult() {
         val tool = object : AgentTool {
             override val action = AgentAction.RUN_TESTS
