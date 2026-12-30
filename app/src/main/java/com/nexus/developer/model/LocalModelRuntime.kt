@@ -5,7 +5,7 @@ import java.io.File
 /**
  * App-facing model runtime. GGUF weights remain in app-private storage; no cloud inference.
  */
-class LocalModelRuntime {
+class LocalModelRuntime {\n    companion object {\n        const val DEFAULT_SYSTEM_PROMPT = "Ты NEXUS, автономный Android-разработчик. Отвечай по-русски, точно и честно. Не утверждай, что выполнял инструменты, если они не запускались."\n    }
     @Volatile
     private var loaded = false
 
@@ -31,14 +31,14 @@ class LocalModelRuntime {
         return Result.success(Unit)
     }
 
-    fun generate(prompt: String, maxTokens: Int = 256): Result<String> {
+    fun generate(\n        prompt: String,\n        maxTokens: Int = 256,\n        systemPrompt: String = DEFAULT_SYSTEM_PROMPT\n    ): Result<String> {
         if (!loaded) return Result.failure(IllegalStateException("Сначала загрузите GGUF-модель."))
         if (prompt.isBlank()) return Result.failure(IllegalArgumentException("Введите запрос."))
         if (prompt.length > 48_000) {
             return Result.failure(IllegalArgumentException("Запрос слишком длинный для мобильного режима."))
         }
         return runCatching {
-            NativeLlama.nativeGenerate(prompt, maxTokens).also {
+            NativeLlama.nativeGenerate(systemPrompt, prompt, maxTokens).also {
                 if (it.startsWith("Ошибка") || it.startsWith("Модель не") ||
                     it.startsWith("Запрос слишком") || it.startsWith("Не удалось") ||
                     it.startsWith("Пустой")) {

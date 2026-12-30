@@ -59,7 +59,7 @@ private fun NexusDeveloperApp() {
     var saving by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var modelFile by remember { mutableStateOf<File?>(modelStore.currentModel().takeIf { it.isFile }) }
-    var recentRuns by remember { mutableStateOf(emptyList<AgentRun>()) }
+    var recentRuns by remember { mutableStateOf(emptyList<AgentRun>()) }\n    val systemPrompt = remember(context) { runCatching { context.assets.open("nexus-system-prompt.txt").bufferedReader().use { it.readText() } }.getOrDefault(LocalModelRuntime.DEFAULT_SYSTEM_PROMPT) }
 
     val modelPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -157,7 +157,7 @@ private fun NexusDeveloperApp() {
                         status = "Модель обрабатывает запрос на устройстве…"
                         val fullPrompt = "Ты NEXUS, автономный Android-разработчик. Отвечай по-русски, точно и честно. Не утверждай, что выполнял инструменты, если они не запускались.\n\nПользователь: $prompt\nNEXUS:"
                         scope.launch {
-                            val result = withContext(Dispatchers.IO) { runtime.generate(fullPrompt, 256) }
+                            val result = withContext(Dispatchers.IO) { runtime.generate(userPrompt, 256, systemPrompt) }
                             answer = result.getOrElse { "Ошибка генерации: ${it.message}" }
                             status = if (result.isSuccess) "Генерация завершена локально." else "Генерация завершилась ошибкой."
                             busy = false

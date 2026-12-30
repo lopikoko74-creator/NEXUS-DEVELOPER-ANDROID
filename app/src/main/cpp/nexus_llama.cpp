@@ -89,13 +89,46 @@ Java_com_nexus_developer_model_NativeLlama_nativeLoadModel(
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_nexus_developer_model_NativeLlama_nativeGenerate(
-        JNIEnv * env, jobject, jstring prompt_value, jint max_tokens) {
+        JNIEnv * env, jobject, jstring system_value, jstring prompt_value, jint max_tokens) {
     std::lock_guard<std::mutex> lock(g_mutex);
     if (!g_model || !g_context) return to_jstring(env, "Модель не загружена.");
     if (max_tokens < 1 || max_tokens > 1024) return to_jstring(env, "Лимит генерации должен быть от 1 до 1024 токенов.");
 
-    const std::string prompt = jstring_to_string(env, prompt_value);
-    if (prompt.empty()) return to_jstring(env, "Пустой запрос.");
+    const std::string system_prompt = jstring_to_string(env, system_value);
+    const std::string user_prompt = jstring_to_string(env, prompt_value);
+    if (user_prompt.empty()) return to_jstring(env, "Пустой запрос.");
+
+    std::string prompt;
+    const char * chat_template = llama_model_chat_template(g_model, nullptr);
+    if (chat_template && *chat_template) {
+        llama_chat_message messages[2] = {
+            {"system", system_prompt.c_str()},
+            {"user", user_prompt.c_str()}
+        };
+        const size_t requested = (system_prompt.size() + user_prompt.size()) * 4 + 1024;
+        std::vector<char> formatted(requested);
+        int32_t formatted_size = llama_chat_apply_template(
+            chat_template, messages, 2, true, formatted.data(),
+            static_cast<int32_t>(formatted.size())
+        );
+        if (formatted_size < 0) {
+            return to_jstring(env, "Не удалось применить встроенный chat template модели.");
+        }
+        if (static_cast<size_t>(formatted_size) >= formatted.size()) {
+            formatted.resize(static_cast<size_t>(formatted_size) + 1);
+            formatted_size = llama_chat_apply_template(
+                chat_template, messages, 2, true, formatted.data(),
+                static_cast<int32_t>(formatted.size())
+            );
+            if (formatted_size < 0 || static_cast<size_t>(formatted_size) >= formatted.size()) {
+                return to_jstring(env, "Chat template модели вернул некорректный размер.");
+            }
+        }
+        prompt.assign(formatted.data(), static_cast<size_t>(formatted_size));
+    } else {
+        prompt = "### System\\n" + system_prompt + "\\n\\n### User\\n" +
+                 user_prompt + "\\n\\n### Assistant\\n";
+    }
     const auto * vocab = llama_model_get_vocab(g_model);
     if (!vocab) return to_jstring(env, "У модели отсутствует словарь токенов.");
 

@@ -10,6 +10,6 @@ internal object NativeLlama {
     }.getOrDefault(false)
 
     external fun nativeLoadModel(path: String, contextSize: Int, threads: Int): String?
-    external fun nativeGenerate(prompt: String, maxTokens: Int): String
+    external fun nativeGenerate(systemPrompt: String, prompt: String, maxTokens: Int): String
     external fun nativeUnloadModel()
 }
