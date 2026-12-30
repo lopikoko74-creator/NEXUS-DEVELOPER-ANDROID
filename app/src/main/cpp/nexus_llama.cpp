@@ -126,8 +126,8 @@ Java_com_nexus_developer_model_NativeLlama_nativeGenerate(
         // Some GGUF files contain Jinja templates not recognized by the built-in
         // legacy template formatter. Keep the model usable with a plain role format.
         if (prompt.empty()) {
-            prompt = "### System\\n" + system_prompt + "\\n\\n### User\\n" +
-                     user_prompt + "\\n\\n### Assistant\\n";
+            prompt = "### System\n" + system_prompt + "\n\n### User\n" +
+                     user_prompt + "\n\n### Assistant\n";
         }
     } else {
         prompt = "### System\n" + system_prompt + "\n\n### User\n" +
