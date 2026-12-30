@@ -19,6 +19,11 @@ class AgentTaskTest {
     }
 
     @Test
+    fun acceptsMaximumLengthTask() {
+        assertTrue(AgentTask.create("x".repeat(AgentTask.MAX_INSTRUCTION_LENGTH)).isSuccess)
+    }
+
+    @Test
     fun rejectsOversizedTask() {
         assertTrue(AgentTask.create("x".repeat(AgentTask.MAX_INSTRUCTION_LENGTH + 1)).isFailure)
     }
