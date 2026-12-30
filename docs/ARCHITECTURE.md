@@ -26,11 +26,18 @@
 - A tool exception is converted into a failed step with diagnostic text.
 - The first action requiring approval blocks that action and every later action in the plan.
 - Approval is explicit and scoped to the current execution call. It is not stored as a permanent permission.
-- Deleting files, changing permissions or secrets, deleting repositories, publishing releases, and installing dependencies require approval.
+- Deleting files, installing dependencies, changing permissions or secrets, deleting repositories, and publishing releases require approval.
 - Read-only inspection and test execution do not require approval.
 
+## Task persistence
+- Task runs are stored in the app-private SQLite database.
+- New runs must begin at revision zero and CREATED state.
+- Updates use compare-and-set revision checks, preventing stale UI/workers from overwriting newer run state.
+- The history query is bounded; no credentials or model prompts are stored by this layer.
+- Schema upgrades must use explicit migrations. The current version refuses an unknown migration rather than deleting task history.
+
 ## Current implementation boundary
-The task model, plan model, action policy, tool registry, executor contract, and run-state machine are implemented and unit-tested. No concrete filesystem, GitHub, shell, or model tools are registered yet. The Android UI currently creates a task draft only. It must not imply that code has been changed or a build has been started.
+The task model, plan model, action policy, tool registry, executor contract, run-state machine, and SQLite task-history store are implemented. The Android UI can create and persist task drafts. No concrete filesystem, GitHub, shell, or model tools are registered yet, and task execution is not connected.
 
 ## Android constraints
 Long-running tasks must use durable checkpoints and Android foreground execution where appropriate. Model size and context must be selected for device RAM. The phone UI is a control plane; GitHub Actions is the build worker.

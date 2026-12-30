@@ -20,8 +20,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.nexus.developer.agent.AgentRun
 import com.nexus.developer.agent.AgentTask
+import com.nexus.developer.agent.SqliteAgentRunStore
+import java.util.UUID
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,10 +36,13 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun NexusDeveloperApp() {
+    val context = LocalContext.current
+    val runStore = remember(context) { SqliteAgentRunStore(context) }
     var task by remember { mutableStateOf("") }
     var status by remember {
-        mutableStateOf("Локальная модель ещё не установлена. Задачи пока не исполняются.")
+        mutableStateOf("Локальная модель ещё не установлена. Исполнитель не подключён.")
     }
+    var recentRuns by remember { mutableStateOf(runCatching { runStore.listRecent(5) }.getOrDefault(emptyList())) }
 
     MaterialTheme(colorScheme = darkColorScheme()) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -50,7 +57,7 @@ private fun NexusDeveloperApp() {
                         Text("АГЕНТ РАЗРАБОТКИ", style = MaterialTheme.typography.titleMedium)
                         Text("Интеллект: локальная модель, пока не подключена")
                         Text("Сборка: GitHub Actions")
-                        Text("Безопасность: опасные действия потребуют подтверждения")
+                        Text("Защита: опасные действия требуют подтверждения")
                     }
                 }
                 OutlinedTextField(
@@ -64,16 +71,38 @@ private fun NexusDeveloperApp() {
                 )
                 Button(
                     onClick = {
-                        status = AgentTask.create(task).fold(
+                        val created = AgentTask.create(task)
+                        status = created.fold(
                             onSuccess = { draft ->
-                                "Черновик задачи подготовлен (${draft.instruction.length} символов). Исполнитель пока не подключён."
+                                runCatching {
+                                    val run = AgentRun(UUID.randomUUID().toString(), draft)
+                                    runStore.create(run)
+                                    recentRuns = runStore.listRecent(5)
+                                    "Задача сохранена локально. ID: ${run.id.take(8)}. Исполнение ещё не запускалось."
+                                }.getOrElse { error ->
+                                    "Не удалось сохранить задачу: ${error.message ?: "ошибка БД"}"
+                                }
                             },
                             onFailure = { error -> error.message ?: "Не удалось создать задачу." }
                         )
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("ПОДГОТОВИТЬ ЗАДАЧУ") }
+                ) { Text("СОХРАНИТЬ ЗАДАЧУ") }
                 Text(status, style = MaterialTheme.typography.bodySmall)
+                if (recentRuns.isNotEmpty()) {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("ПОСЛЕДНИЕ ЗАДАЧИ", style = MaterialTheme.typography.titleSmall)
+                            recentRuns.forEach { run ->
+                                Text("• ${run.task.instruction.take(90)}")
+                                Text(
+                                    "Статус: ${run.status} · ревизия ${run.revision}",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(4.dp))
             }
         }

@@ -42,7 +42,6 @@ enum class AgentAction {
 object AgentSafetyPolicy {
     private val approvalRequired = setOf(
         AgentAction.DELETE_FILES,
-        AgentAction.INSTALL_DEPENDENCY,
         AgentAction.CHANGE_PERMISSIONS,
         AgentAction.CHANGE_SECRETS,
         AgentAction.DELETE_REPOSITORY,

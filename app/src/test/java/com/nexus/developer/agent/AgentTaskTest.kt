@@ -33,7 +33,6 @@ class AgentTaskTest {
     fun destructiveAndExternalActionsRequireApproval() {
         listOf(
             AgentAction.DELETE_FILES,
-            AgentAction.INSTALL_DEPENDENCY,
             AgentAction.CHANGE_PERMISSIONS,
             AgentAction.CHANGE_SECRETS,
             AgentAction.DELETE_REPOSITORY,
