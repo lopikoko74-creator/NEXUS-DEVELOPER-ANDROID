@@ -6,7 +6,7 @@ data class ModelRuntimeProfile(val contextSize: Int, val threads: Int) {
 
         fun forDevice(totalMemoryBytes: Long, availableProcessors: Int): ModelRuntimeProfile {
             val safeThreads = availableProcessors.coerceIn(1, 4)
-            return if (totalMemoryBytes in 1 until LOW_MEMORY_THRESHOLD_BYTES) {
+            return if (totalMemoryBytes < LOW_MEMORY_THRESHOLD_BYTES) {
                 ModelRuntimeProfile(contextSize = 1024, threads = safeThreads.coerceAtMost(2))
             } else {
                 ModelRuntimeProfile(contextSize = 2048, threads = safeThreads)
