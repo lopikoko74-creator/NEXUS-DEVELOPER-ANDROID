@@ -111,20 +111,24 @@ Java_com_nexus_developer_model_NativeLlama_nativeGenerate(
             chat_template, messages, 2, true, formatted.data(),
             static_cast<int32_t>(formatted.size())
         );
-        if (formatted_size < 0) {
-            return to_jstring(env, "Не удалось применить встроенный chat template модели.");
-        }
-        if (static_cast<size_t>(formatted_size) >= formatted.size()) {
-            formatted.resize(static_cast<size_t>(formatted_size) + 1);
-            formatted_size = llama_chat_apply_template(
-                chat_template, messages, 2, true, formatted.data(),
-                static_cast<int32_t>(formatted.size())
-            );
-            if (formatted_size < 0 || static_cast<size_t>(formatted_size) >= formatted.size()) {
-                return to_jstring(env, "Chat template модели вернул некорректный размер.");
+        if (formatted_size >= 0) {
+            if (static_cast<size_t>(formatted_size) >= formatted.size()) {
+                formatted.resize(static_cast<size_t>(formatted_size) + 1);
+                formatted_size = llama_chat_apply_template(
+                    chat_template, messages, 2, true, formatted.data(),
+                    static_cast<int32_t>(formatted.size())
+                );
+            }
+            if (formatted_size >= 0 && static_cast<size_t>(formatted_size) < formatted.size()) {
+                prompt.assign(formatted.data(), static_cast<size_t>(formatted_size));
             }
         }
-        prompt.assign(formatted.data(), static_cast<size_t>(formatted_size));
+        // Some GGUF files contain Jinja templates not recognized by the built-in
+        // legacy template formatter. Keep the model usable with a plain role format.
+        if (prompt.empty()) {
+            prompt = "### System\\n" + system_prompt + "\\n\\n### User\\n" +
+                     user_prompt + "\\n\\n### Assistant\\n";
+        }
     } else {
         prompt = "### System\n" + system_prompt + "\n\n### User\n" +
                  user_prompt + "\n\n### Assistant\n";

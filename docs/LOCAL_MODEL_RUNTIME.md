@@ -6,7 +6,7 @@
 - The APK currently targets `arm64-v8a`; both the POCO F6 test phone and HONOR Pad X8b target are ARM64 devices.
 - Android NDK build is CPU-first: `GGML_NATIVE=OFF`, OpenMP and llamafile disabled, GPU offload set to zero.
 - JNI exposes load, generate, and unload operations. Kotlin callers must dispatch them to an IO/background dispatcher.
-- The model's embedded chat template is used when available; a basic role-labelled fallback is used if GGUF metadata has no template.
+- The model's embedded chat template is used when llama.cpp recognizes it; unsupported templates fall back to a basic role-labelled prompt.
 - The NEXUS system prompt is packaged in Android assets and passed separately from the user's message.
 
 ## Model lifecycle
