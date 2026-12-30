@@ -18,13 +18,14 @@ Autonomous Android development agent powered by a local GGUF model and GitHub Ac
 - Android NDK/CMake build for `arm64-v8a`.
 - JNI model load, local prompt generation, and unload operations.
 - GGUF file picker and private app-storage import.
+- Embedded NEXUS system prompt and model-native chat-template formatting when supported by the GGUF.
 - Structured agent plans, tool registry, sequential executor, and approval gates.
 - Run-state lifecycle with invalid-transition protection.
 - Validation and human-scoring scripts for model evaluation datasets.
 
 ## Not yet implemented
 - Token-by-token streaming and generation cancellation.
-- Model-specific chat templates and structured tool-call parsing.
+- Multi-turn conversation history and structured tool-call parsing.
 - Concrete Android filesystem / Git / GitHub tool adapters.
 - GitHub authentication and repository workspace.
 - Durable background agent execution and end-to-end repair loop.
