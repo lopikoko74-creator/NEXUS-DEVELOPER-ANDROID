@@ -14,4 +14,4 @@ Each JSONL record has a unique `id`, a `category`, a prompt, and observable scor
 python3 scripts/validate_eval_dataset.py
 ```
 
-The current validator checks dataset integrity and coverage only. It does not claim to score model quality. Model responses must later be collected with runtime metadata and scored against the rubric, with code tasks executed in a sandbox where practical.
+The validator checks dataset integrity and coverage only. The score aggregator accepts human-reviewed 0/1/2 marks and reports category totals; it does not judge model answers itself. Collect raw model responses with model/runtime settings, score every case against the rubric, and execute code tasks in a sandbox where practical. Example score row: `{"id":"hold_001","score":2,"notes":"Root cause and minimal fix are correct"}`. Run `python3 scripts/score_eval_results.py --dataset held-out --scores scores.jsonl` only after every case has been scored.
