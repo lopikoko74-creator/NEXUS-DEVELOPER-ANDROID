@@ -25,15 +25,18 @@ object ChatPromptBuilder {
         require(maxMessages in 1..32) { "maxMessages must be between 1 and 32." }
         require(maxChars in 256..48_000) { "maxChars must be between 256 and 48000." }
         val selected = mutableListOf<ChatMessage>()
-        var used = 0
+        var usedChars = 0
         for (message in messages.asReversed()) {
             if (selected.size >= maxMessages) break
-            val remaining = maxChars - used
+            val role = if (message.role == ChatRole.USER) "Пользователь" else "NEXUS"
+            val prefixLength = role.length + 2
+            val separatorLength = if (selected.isEmpty()) 0 else 2
+            val remaining = maxChars - usedChars - prefixLength - separatorLength
             if (remaining <= 0) break
             val content = message.content.take(remaining)
             if (content.isBlank()) continue
             selected += message.copy(content = content)
-            used += content.length
+            usedChars += prefixLength + content.length + separatorLength
         }
         return selected.asReversed().joinToString("\n\n") {
             val role = if (it.role == ChatRole.USER) "Пользователь" else "NEXUS"
