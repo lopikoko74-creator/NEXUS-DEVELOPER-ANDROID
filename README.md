@@ -2,32 +2,39 @@
 
 Autonomous Android development agent powered by a local GGUF model and GitHub Actions build infrastructure.
 
-## Architecture
-- **Local intelligence:** on-device GGUF inference through a planned llama.cpp integration.
+## Product architecture
+- **Local intelligence:** llama.cpp native runtime, built for Android ARM64.
+- **Model storage:** user-selected GGUF files are copied to app-private storage.
 - **Remote builds:** GitHub Actions builds and tests Android projects.
-- **Autonomy:** structured task and plan models, a registered-tool executor, explicit approval gates, and a validated run-state machine.
+- **Autonomy:** structured task and plan models, registered-tool executor, explicit approval gates, and a validated run-state machine.
+- **Privacy:** prompts and model inference stay on the device; GitHub access will be used only for repository/build operations.
 - **Honesty:** unavailable tools and failed operations are reported as failures; the app does not claim that a draft has been executed.
 
-## Current implementation
-Implemented:
-- Android Compose application shell.
+## Implemented
+- Android Compose application shell and task history.
+- SQLite persistence for agent task runs.
 - GitHub Actions Android build and unit-test workflow.
-- Task validation and structured agent plans.
-- Tool registry and sequential executor contract.
-- Per-run approval gates for destructive, permission, secret, dependency-installation, repository-deletion, and release-publishing actions.
-- Agent run-state lifecycle with invalid-transition protection.
+- Native llama.cpp integration pinned to upstream `v1.2.0`.
+- Android NDK/CMake build for `arm64-v8a`.
+- JNI model load, local prompt generation, and unload operations.
+- GGUF file picker and private app-storage import.
+- Structured agent plans, tool registry, sequential executor, and approval gates.
+- Run-state lifecycle with invalid-transition protection.
 - Validation and human-scoring scripts for model evaluation datasets.
 
-Not yet implemented:
+## Not yet implemented
+- Token-by-token streaming and generation cancellation.
+- Model-specific chat templates and structured tool-call parsing.
 - Concrete Android filesystem / Git / GitHub tool adapters.
-- Local GGUF inference runtime and model weights.
-- Durable task history and background execution.
-- End-to-end autonomous edit, build, diagnose, and repair loop.
+- GitHub authentication and repository workspace.
+- Durable background agent execution and end-to-end repair loop.
+- Final NEXUS model weights and model-specific fine-tuning.
 
 ## Model selection
 Model choice remains open: Qwen3.5-2B, Qwen2.5-Coder-1.5B-Instruct, and Qwen3-1.7B are candidates. We will benchmark coding correctness, debugging, Russian instruction following, tool discipline, and Android memory/latency before choosing and packaging a final GGUF. No final NEXUS model has been produced yet.
 
-See [model selection criteria](model/MODEL_SELECTION.md), [evaluation rubric](model/evaluation-rubric.md), and [agent architecture](docs/ARCHITECTURE.md).
-
 ## Build
-Push to `main` to trigger Android CI. The workflow runs unit tests, builds the debug APK, and uploads the APK artifact.
+Push to `main` to trigger Android CI. The workflow runs unit tests, installs Android NDK/CMake, builds the native llama.cpp library and debug APK, and uploads the APK artifact.
+
+## Runtime notes
+See [local model runtime](docs/LOCAL_MODEL_RUNTIME.md), [model selection criteria](model/MODEL_SELECTION.md), [evaluation rubric](model/evaluation-rubric.md), and [agent architecture](docs/ARCHITECTURE.md).
