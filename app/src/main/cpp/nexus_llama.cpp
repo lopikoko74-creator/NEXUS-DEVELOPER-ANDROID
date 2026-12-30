@@ -126,8 +126,8 @@ Java_com_nexus_developer_model_NativeLlama_nativeGenerate(
         }
         prompt.assign(formatted.data(), static_cast<size_t>(formatted_size));
     } else {
-        prompt = "### System\\n" + system_prompt + "\\n\\n### User\\n" +
-                 user_prompt + "\\n\\n### Assistant\\n";
+        prompt = "### System\n" + system_prompt + "\n\n### User\n" +
+                 user_prompt + "\n\n### Assistant\n";
     }
     const auto * vocab = llama_model_get_vocab(g_model);
     if (!vocab) return to_jstring(env, "У модели отсутствует словарь токенов.");

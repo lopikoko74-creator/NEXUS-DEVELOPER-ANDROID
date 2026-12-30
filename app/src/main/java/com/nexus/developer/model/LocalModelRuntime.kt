@@ -31,7 +31,11 @@ class LocalModelRuntime {\n    companion object {\n        const val DEFAULT_SYS
         return Result.success(Unit)
     }
 
-    fun generate(\n        prompt: String,\n        maxTokens: Int = 256,\n        systemPrompt: String = DEFAULT_SYSTEM_PROMPT\n    ): Result<String> {
+    fun generate(
+        prompt: String,
+        maxTokens: Int = 256,
+        systemPrompt: String = DEFAULT_SYSTEM_PROMPT
+    ): Result<String> {
         if (!loaded) return Result.failure(IllegalStateException("Сначала загрузите GGUF-модель."))
         if (prompt.isBlank()) return Result.failure(IllegalArgumentException("Введите запрос."))
         if (prompt.length > 48_000) {
