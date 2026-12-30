@@ -29,7 +29,7 @@ class ChatPromptBuilderTest {
             ChatMessage(role = ChatRole.ASSISTANT, content = "B".repeat(200))
         )
         val prompt = ChatPromptBuilder.build(messages, maxChars = 256)
-        assertTrue(prompt.length <= 256 + 40)
+        assertTrue(prompt.length <= 256)
         assertTrue(prompt.contains("B"))
     }
 

@@ -102,6 +102,26 @@ class AgentExecutorTest {
         assertEquals("runner crashed", report.steps.single().error)
     }
 
+    @Test
+    fun failedToolStopsAllFollowingSteps() {
+        var laterStepExecuted = false
+        val registry = AgentToolRegistry(listOf(
+            RecordingTool(AgentAction.READ_PROJECT, ToolResult.failure("read failed")),
+            RecordingTool(AgentAction.RUN_TESTS, onExecute = { laterStepExecuted = true })
+        ))
+        val plan = AgentPlan("Проверить проект", listOf(
+            AgentPlan.Step("Чтение", "Прочитать проект", AgentAction.READ_PROJECT),
+            AgentPlan.Step("Тесты", "Запустить тесты", AgentAction.RUN_TESTS)
+        ))
+
+        val report = AgentExecutor(registry).execute(plan)
+
+        assertFalse(laterStepExecuted)
+        assertEquals(PlanExecutionStatus.FAILED, report.status)
+        assertEquals(StepExecutionStatus.FAILED, report.steps[0].status)
+        assertEquals(StepExecutionStatus.NOT_RUN, report.steps[1].status)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun registryRejectsDuplicateHandlers() {
         AgentToolRegistry(listOf(
