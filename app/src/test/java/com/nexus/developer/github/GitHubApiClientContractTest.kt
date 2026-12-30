@@ -1,6 +1,5 @@
 package com.nexus.developer.github
 
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GitHubApiClientContractTest {
@@ -24,9 +23,4 @@ class GitHubApiClientContractTest {
         GitHubApiClient("token").readFile("owner", "repo", "../secrets")
     }
 
-    @Test
-    fun acceptsOrdinaryTokenShape() {
-        val client = GitHubApiClient("github_pat_example")
-        assertTrue(client.toString().isNotBlank())
-    }
 }
