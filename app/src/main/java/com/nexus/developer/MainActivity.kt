@@ -30,6 +30,10 @@ import androidx.compose.ui.unit.dp
 import com.nexus.developer.agent.AgentRun
 import com.nexus.developer.agent.AgentTask
 import com.nexus.developer.agent.SqliteAgentRunStore
+import com.nexus.developer.model.ChatHistoryStore
+import com.nexus.developer.model.ChatMessage
+import com.nexus.developer.model.ChatPromptBuilder
+import com.nexus.developer.model.ChatRole
 import com.nexus.developer.model.LocalModelRuntime
 import com.nexus.developer.model.ModelFileStore
 import kotlinx.coroutines.Dispatchers
@@ -50,11 +54,13 @@ private fun NexusDeveloperApp() {
     val context = LocalContext.current
     val runStore = remember(context) { SqliteAgentRunStore(context) }
     val modelStore = remember(context) { ModelFileStore(context) }
+    val chatStore = remember(context) { ChatHistoryStore(context) }
     val runtime = remember { LocalModelRuntime() }
     val scope = rememberCoroutineScope()
     var task by remember { mutableStateOf("") }
     var prompt by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf("") }
+    var chatMessages by remember { mutableStateOf(emptyList<ChatMessage>()) }
     var status by remember { mutableStateOf("Готов к настройке локальной модели.") }
     var saving by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -80,6 +86,10 @@ private fun NexusDeveloperApp() {
                 busy = false
             }
         }
+    }
+
+    LaunchedEffect(chatStore) {
+        chatMessages = withContext(Dispatchers.IO) { runCatching { chatStore.listRecent(20) }.getOrDefault(emptyList()) }
     }
 
     LaunchedEffect(runStore) {
@@ -156,11 +166,27 @@ private fun NexusDeveloperApp() {
                         busy = true
                         answer = ""
                         status = "Модель обрабатывает запрос на устройстве…"
-                        val userPrompt = prompt
+                        val userPrompt = prompt.trim()
                         scope.launch {
-                            val result = withContext(Dispatchers.IO) { runtime.generate(userPrompt, 256, systemPrompt) }
-                            answer = result.getOrElse { "Ошибка генерации: ${it.message}" }
-                            status = if (result.isSuccess) "Генерация завершена локально." else "Генерация завершилась ошибкой."
+                            val result = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    chatStore.append(ChatRole.USER, userPrompt)
+                                    val contextPrompt = ChatPromptBuilder.build(chatStore.listRecent(8))
+                                    runtime.generate(contextPrompt, 256, systemPrompt).getOrThrow()
+                                }
+                            }
+                            if (result.isSuccess) {
+                                val generated = result.getOrThrow()
+                                withContext(Dispatchers.IO) { chatStore.append(ChatRole.ASSISTANT, generated) }
+                                chatMessages = withContext(Dispatchers.IO) { chatStore.listRecent(20) }
+                                answer = generated
+                                prompt = ""
+                                status = "Ответ добавлен в локальную историю диалога."
+                            } else {
+                                chatMessages = withContext(Dispatchers.IO) { chatStore.listRecent(20) }
+                                answer = "Ошибка генерации: ${result.exceptionOrNull()?.message}"
+                                status = "Генерация завершилась ошибкой."
+                            }
                             busy = false
                         }
                     },
@@ -169,9 +195,33 @@ private fun NexusDeveloperApp() {
                 if (answer.isNotBlank()) {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp)) {
-                            Text("ОТВЕТ NEXUS", style = MaterialTheme.typography.titleMedium)
+                            Text("ПОСЛЕДНИЙ ОТВЕТ", style = MaterialTheme.typography.titleMedium)
                             Text(answer)
                         }
+                    }
+                }
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("ЛОКАЛЬНАЯ ИСТОРИЯ ДИАЛОГА", style = MaterialTheme.typography.titleMedium)
+                        Text("Последние сообщения хранятся только в базе данных приложения.")
+                        chatMessages.takeLast(10).forEach { message ->
+                            Text(if (message.role == ChatRole.USER) "ВЫ" else "NEXUS",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary)
+                            Text(message.content)
+                        }
+                        Button(
+                            enabled = !busy && chatMessages.isNotEmpty(),
+                            onClick = {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) { chatStore.clear() }
+                                    chatMessages = emptyList()
+                                    answer = ""
+                                    status = "Локальная история диалога очищена."
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("ОЧИСТИТЬ ИСТОРИЮ ДИАЛОГА") }
                     }
                 }
 
