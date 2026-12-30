@@ -15,6 +15,8 @@ Autonomous Android development agent powered by a local GGUF model and GitHub Ac
 - SQLite persistence for agent task runs and local multi-turn chat history.
 - Bounded conversation-window builder that keeps recent turns in chronological order.
 - GitHub Actions Android build and unit-test workflow.
+- GitHub REST client for repository metadata, source-file reads, and recent Actions runs.
+- GitHub token encryption using an AES-GCM key held in Android Keystore.
 - Native llama.cpp integration pinned to upstream `v1.2.0`.
 - Android NDK/CMake build for `arm64-v8a`.
 - JNI model load, local prompt generation, and unload operations.
@@ -28,7 +30,7 @@ Autonomous Android development agent powered by a local GGUF model and GitHub Ac
 - Token-by-token streaming and generation cancellation.
 - Structured tool-call parsing.
 - Concrete Android filesystem / Git / GitHub tool adapters.
-- GitHub authentication and repository workspace.
+- Repository editing, commits, and workflow dispatch from the Android agent.
 - Durable background agent execution and end-to-end repair loop.
 - Final NEXUS model weights and model-specific fine-tuning.
 

@@ -54,3 +54,12 @@ Long-running tasks must use durable checkpoints and Android foreground execution
 - A failed tool stops subsequent plan steps.
 - A missing tool is reported as unavailable and prevents later dependent steps from running.
 - Approval gates block the current and all later steps until the user explicitly approves the protected action.
+
+
+## GitHub connection
+- Fine-grained personal access tokens are encrypted with AES-GCM; the AES key is generated and retained by Android Keystore.
+- Tokens are sent only in HTTPS Authorization headers and are never placed in URLs or application logs.
+- The current client supports repository metadata, bounded source-file reads, and recent GitHub Actions run status.
+- Suggested fine-grained token permissions for current read features: Metadata read, Contents read, and Actions read when CI status is requested.
+- The current Android screen can save a token, verify repository access, and display recent workflow runs.
+- Remote source writes, commits, workflow dispatch, and release publishing are not yet exposed. They must be added as explicit tools with approval gates where appropriate.
