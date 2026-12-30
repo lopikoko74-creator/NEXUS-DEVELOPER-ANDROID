@@ -72,7 +72,12 @@ class ChatHistoryStore(context: Context) :
             put("content", normalized)
             put("created_at", timestamp)
         }
-        val id = writableDatabase.insertOrThrow(TABLE, null, values)
+        val db = writableDatabase
+        val id = db.insertOrThrow(TABLE, null, values)
+        // Keep local storage bounded while retaining a useful recent conversation.
+        db.execSQL(
+            "DELETE FROM $TABLE WHERE id NOT IN (SELECT id FROM $TABLE ORDER BY id DESC LIMIT $MAX_STORED_MESSAGES)"
+        )
         return ChatMessage(id, role, normalized, timestamp)
     }
 
@@ -98,5 +103,6 @@ class ChatHistoryStore(context: Context) :
         private const val DB_VERSION = 1
         private const val TABLE = "chat_messages"
         private const val MAX_MESSAGE_CHARS = 48_000
+        private const val MAX_STORED_MESSAGES = 500
     }
 }
