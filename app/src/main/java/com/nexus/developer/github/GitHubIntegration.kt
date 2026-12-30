@@ -110,9 +110,6 @@ class GitHubApiClient(private val token: String) {
         require(token.length <= 512) { "GitHub token is unexpectedly long." }
     }
 
-    fun verifyIdentity(): String =
-        request("GET", "/user").getString("login")
-
     fun getRepository(owner: String, repository: String): GitHubRepository {
         validateSegment(owner)
         validateSegment(repository)

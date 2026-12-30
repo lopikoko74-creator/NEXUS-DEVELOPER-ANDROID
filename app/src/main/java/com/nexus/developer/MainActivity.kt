@@ -283,14 +283,12 @@ private fun NexusDeveloperApp() {
                                             val parts = githubRepo.trim().split("/")
                                             require(parts.size == 2) { "Формат репозитория: owner/repository." }
                                             val api = GitHubApiClient(token)
-                                            val login = api.verifyIdentity()
-                                            val repository = api.getRepository(parts[0], parts[1])
-                                            login to repository
+                                            api.getRepository(parts[0], parts[1])
                                         }
                                     }
                                     githubStatus = result.fold(
-                                        onSuccess = { (login, repository) ->
-                                            "Подключено как @$login · ${repository.fullName} · ветка ${repository.defaultBranch}"
+                                        onSuccess = { repository ->
+                                            "Доступ подтверждён: ${repository.fullName} · ветка ${repository.defaultBranch}"
                                         },
                                         onFailure = { "Ошибка GitHub: ${it.message}" }
                                     )
