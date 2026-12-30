@@ -25,6 +25,9 @@ import androidx.compose.ui.unit.dp
 import com.nexus.developer.agent.AgentRun
 import com.nexus.developer.agent.AgentTask
 import com.nexus.developer.agent.SqliteAgentRunStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 class MainActivity : ComponentActivity() {
@@ -38,11 +41,19 @@ class MainActivity : ComponentActivity() {
 private fun NexusDeveloperApp() {
     val context = LocalContext.current
     val runStore = remember(context) { SqliteAgentRunStore(context) }
+    val scope = rememberCoroutineScope()
     var task by remember { mutableStateOf("") }
     var status by remember {
         mutableStateOf("Локальная модель ещё не установлена. Исполнитель не подключён.")
     }
-    var recentRuns by remember { mutableStateOf(runCatching { runStore.listRecent(5) }.getOrDefault(emptyList())) }
+    var saving by remember { mutableStateOf(false) }
+    var recentRuns by remember { mutableStateOf(emptyList<AgentRun>()) }
+
+    LaunchedEffect(runStore) {
+        recentRuns = withContext(Dispatchers.IO) {
+            runCatching { runStore.listRecent(5) }.getOrDefault(emptyList())
+        }
+    }
 
     MaterialTheme(colorScheme = darkColorScheme()) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -70,24 +81,38 @@ private fun NexusDeveloperApp() {
                     maxLines = 8
                 )
                 Button(
+                    enabled = !saving,
                     onClick = {
                         val created = AgentTask.create(task)
-                        status = created.fold(
+                        created.fold(
                             onSuccess = { draft ->
-                                runCatching {
-                                    val run = AgentRun(UUID.randomUUID().toString(), draft)
-                                    runStore.create(run)
-                                    recentRuns = runStore.listRecent(5)
-                                    "Задача сохранена локально. ID: ${run.id.take(8)}. Исполнение ещё не запускалось."
-                                }.getOrElse { error ->
-                                    "Не удалось сохранить задачу: ${error.message ?: "ошибка БД"}"
+                                saving = true
+                                status = "Сохраняю задачу локально…"
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            val run = AgentRun(UUID.randomUUID().toString(), draft)
+                                            runStore.create(run)
+                                            runStore.listRecent(5)
+                                        }
+                                    }
+                                    result.fold(
+                                        onSuccess = { history ->
+                                            recentRuns = history
+                                            status = "Задача сохранена локально. Исполнение ещё не запускалось."
+                                        },
+                                        onFailure = { error ->
+                                            status = "Не удалось сохранить задачу: ${error.message ?: "ошибка БД"}"
+                                        }
+                                    )
+                                    saving = false
                                 }
                             },
-                            onFailure = { error -> error.message ?: "Не удалось создать задачу." }
+                            onFailure = { error -> status = error.message ?: "Не удалось создать задачу." }
                         )
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("СОХРАНИТЬ ЗАДАЧУ") }
+                ) { Text(if (saving) "СОХРАНЕНИЕ…" else "СОХРАНИТЬ ЗАДАЧУ") }
                 Text(status, style = MaterialTheme.typography.bodySmall)
                 if (recentRuns.isNotEmpty()) {
                     Card(modifier = Modifier.fillMaxWidth()) {
