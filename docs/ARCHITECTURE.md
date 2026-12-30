@@ -61,5 +61,6 @@ Long-running tasks must use durable checkpoints and Android foreground execution
 - Tokens are sent only in HTTPS Authorization headers and are never placed in URLs or application logs.
 - The current client supports repository metadata, bounded source-file reads, and recent GitHub Actions run status.
 - Suggested fine-grained token permissions for current read features: Metadata read, Contents read, and Actions read when CI status is requested.
-- The current Android screen can save a token, verify repository access, and display recent workflow runs.
+- Local chat history is retained up to 500 messages; older messages are pruned on append.
+- The current Android screen can save a token, verify repository access, read a bounded README preview, and display recent workflow runs.
 - Remote source writes, commits, workflow dispatch, and release publishing are not yet exposed. They must be added as explicit tools with approval gates where appropriate.
