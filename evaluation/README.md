@@ -2,7 +2,7 @@
 
 The benchmark is split to prevent tuning against the final test set:
 
-- `validation.jsonl`: 36 development cases for prompt and adapter iteration.
+- `validation.jsonl`: 32 development cases for prompt and adapter iteration.
 - `held-out.jsonl`: 24 hidden-style release-gate cases. Do not use these examples for fine-tuning or prompt tuning.
 - `model/evaluation.jsonl`: legacy starter set retained for history; the validator checks the two canonical split files.
 
