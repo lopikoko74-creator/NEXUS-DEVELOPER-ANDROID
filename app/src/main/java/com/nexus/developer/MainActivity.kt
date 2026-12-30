@@ -27,6 +27,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.nexus.developer.github.GitHubApiClient
+import com.nexus.developer.github.GitHubTokenVault
 import com.nexus.developer.agent.AgentRun
 import com.nexus.developer.agent.AgentTask
 import com.nexus.developer.agent.SqliteAgentRunStore
@@ -58,6 +60,11 @@ private fun NexusDeveloperApp() {
     val runtime = remember { LocalModelRuntime() }
     val scope = rememberCoroutineScope()
     var task by remember { mutableStateOf("") }
+    var githubToken by remember { mutableStateOf("") }
+    var githubRepo by remember { mutableStateOf("lopikoko74-creator/NEXUS-DEVELOPER-ANDROID") }
+    var githubStatus by remember { mutableStateOf("GitHub не подключён.") }
+    var githubBusy by remember { mutableStateOf(false) }
+    val tokenVault = remember(context) { GitHubTokenVault(context) }
     var prompt by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf("") }
     var chatMessages by remember { mutableStateOf(emptyList<ChatMessage>()) }
@@ -222,6 +229,88 @@ private fun NexusDeveloperApp() {
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("ОЧИСТИТЬ ИСТОРИЮ ДИАЛОГА") }
+                    }
+                }
+
+                Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("GITHUB ИНТЕГРАЦИЯ", style = MaterialTheme.typography.titleMedium)
+                        Text("Токен шифруется Android Keystore. В запросах используется только HTTPS.")
+                        OutlinedTextField(
+                            value = githubToken,
+                            onValueChange = { githubToken = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Fine-grained GitHub token") },
+                            singleLine = true,
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                        )
+                        OutlinedTextField(
+                            value = githubRepo,
+                            onValueChange = { githubRepo = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("owner/repository") },
+                            singleLine = true
+                        )
+                        Button(
+                            enabled = !githubBusy && githubToken.isNotBlank(),
+                            onClick = {
+                                githubBusy = true
+                                githubStatus = "Сохраняю токен в Android Keystore…"
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        runCatching { tokenVault.save(githubToken); true }
+                                    }
+                                    githubStatus = if (result.isSuccess) "Токен зашифрован и сохранён локально." else
+                                        "Ошибка сохранения токена: ${result.exceptionOrNull()?.message}"
+                                    githubToken = ""
+                                    githubBusy = false
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("ЗАШИФРОВАТЬ И СОХРАНИТЬ ТОКЕН") }
+                        Button(
+                            enabled = !githubBusy && githubRepo.contains("/") &&
+                                (githubToken.isNotBlank() || tokenVault.hasToken()),
+                            onClick = {
+                                githubBusy = true
+                                githubStatus = "Проверяю GitHub API и доступ к репозиторию…"
+                                val suppliedToken = githubToken
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            val token = suppliedToken.takeIf { it.isNotBlank() } ?: tokenVault.load()
+                                                ?: error("Сначала сохраните GitHub token.")
+                                            val parts = githubRepo.trim().split("/")
+                                            require(parts.size == 2) { "Формат репозитория: owner/repository." }
+                                            val api = GitHubApiClient(token)
+                                            val login = api.verifyIdentity()
+                                            val repository = api.getRepository(parts[0], parts[1])
+                                            login to repository
+                                        }
+                                    }
+                                    githubStatus = result.fold(
+                                        onSuccess = { (login, repository) ->
+                                            "Подключено как @$login · ${repository.fullName} · ветка ${repository.defaultBranch}"
+                                        },
+                                        onFailure = { "Ошибка GitHub: ${it.message}" }
+                                    )
+                                    githubToken = ""
+                                    githubBusy = false
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (githubBusy) "ПРОВЕРКА…" else "ПРОВЕРИТЬ ДОСТУП К РЕПОЗИТОРИЮ") }
+                        Button(
+                            enabled = !githubBusy && tokenVault.hasToken(),
+                            onClick = {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) { tokenVault.clear() }
+                                    githubStatus = "GitHub-токен удалён из локального хранилища."
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("УДАЛИТЬ СОХРАНЁННЫЙ ТОКЕН") }
+                        Text(githubStatus, style = MaterialTheme.typography.bodySmall)
                     }
                 }
 
